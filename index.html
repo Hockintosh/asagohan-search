@@ -5,7 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="あさごはんサーチ" />
+  <meta name="apple-mobile-web-app-title" content="あさごはん" />
+  <meta name="theme-color" content="#FFFBF5" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
   <title>あさごはんサーチ｜東京・神奈川の朝ごはん検索</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -19,7 +23,7 @@
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    #map { height: calc(100vh - 255px); min-height: 360px; width: 100%; z-index: 1; }
+    #map { height: calc(100vh - 265px); min-height: 360px; width: 100%; z-index: 1; }
     .sheet-backdrop { transition: opacity 0.25s ease; }
     .sheet-panel { transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
   </style>
@@ -32,7 +36,7 @@
       <!-- タイトル＆現在地・検索バー -->
       <div class="flex items-center gap-2">
         <div class="flex items-center gap-1.5 shrink-0">
-          <span class="text-xl" aria-hidden="true">☀️</span>
+          <img src="/icons/icon-192.png" alt="あさごはんアイコン" class="w-7 h-7 rounded-lg shadow-sm border border-amber-200/80" />
           <h1 class="font-bold text-base tracking-tight text-amber-950">あさごはん</h1>
         </div>
         <form id="placeForm" class="flex-1 flex items-center bg-white border border-amber-200 rounded-full px-3 py-1.5 shadow-inner focus-within:border-amber-500">
@@ -54,13 +58,40 @@
         </button>
       </div>
 
-      <!-- 時間・曜日フィルター -->
+      <!-- 時間・曜日クイックフィルター -->
       <div id="timeChips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"></div>
+
+      <!-- 曜日・時間帯カスタム指定パネル（「曜日・時間を指定」選択時に表示） -->
+      <div id="customTimeBar" class="hidden flex items-center gap-2 bg-amber-50/90 border border-amber-200 rounded-xl px-2.5 py-1.5 text-xs">
+        <span class="text-amber-900 font-semibold shrink-0">詳細指定:</span>
+        <select id="customDaySelect" class="bg-white border border-amber-300 rounded-lg px-2 py-1 text-xs font-medium text-stone-800 outline-none">
+          <option value="Mon">月曜</option>
+          <option value="Tue">火曜</option>
+          <option value="Wed">水曜</option>
+          <option value="Thu">木曜</option>
+          <option value="Fri">金曜</option>
+          <option value="Sat">土曜</option>
+          <option value="Sun">日曜</option>
+        </select>
+        <select id="customHourSelect" class="bg-white border border-amber-300 rounded-lg px-2 py-1 text-xs font-medium text-stone-800 outline-none">
+          <option value="4">4時台</option>
+          <option value="5">5時台</option>
+          <option value="6">6時台</option>
+          <option value="7" selected>7時台</option>
+          <option value="8">8時台</option>
+          <option value="9">9時台</option>
+          <option value="10">10時台</option>
+          <option value="11">11時台</option>
+        </select>
+        <button id="applyCustomTimeBtn" type="button" class="ml-auto bg-amber-500 hover:bg-amber-600 text-white font-bold px-3 py-1 rounded-lg shadow-sm shrink-0">
+          検索
+        </button>
+      </div>
 
       <!-- 朝カテゴリフィルター -->
       <div id="categoryChips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"></div>
 
-      <!-- サブコントロール（件数・半径・チェーン店除外・リスト/マップ切替） -->
+      <!-- サブコントロール（半径・チェーン店除外・リスト/マップ切替） -->
       <div class="flex items-center justify-between gap-2 pt-0.5 text-xs">
         <div class="flex items-center gap-2">
           <select id="distSelect" class="bg-white border border-amber-200 rounded-lg px-2 py-1 text-xs text-stone-700 outline-none">
@@ -70,7 +101,7 @@
             <option value="3">3km</option>
           </select>
           <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-            <input id="excludeChainToggle" type="checkbox" class="accent-amber-600 w-4 h-4 rounded" />
+            <input id="excludeChainToggle" type="checkbox" checked class="accent-amber-600 w-4 h-4 rounded" />
             <span class="font-medium text-stone-700">チェーン店除外</span>
           </label>
         </div>
@@ -85,7 +116,7 @@
 
   <!-- メインエリア -->
   <main class="flex-1 max-w-xl w-full mx-auto">
-    <!-- ステータスバー＆クイック駅ボタン -->
+    <!-- ステータスバー -->
     <div class="px-3 pt-2.5 pb-1.5 flex items-center justify-between text-xs text-stone-500">
       <div id="statusText" class="truncate">現在地を取得しています...</div>
       <button id="sortBtn" type="button" class="shrink-0 text-amber-700 font-medium underline underline-offset-2 ml-2">
@@ -122,7 +153,6 @@
     <!-- マップ表示 -->
     <section id="mapView" class="hidden relative">
       <div id="map"></div>
-      <!-- ピン選択時の簡易カード -->
       <div id="mapMiniCard" class="hidden absolute bottom-4 left-3 right-3 z-[500] bg-white rounded-2xl shadow-lg border border-amber-200 p-3.5 cursor-pointer">
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
@@ -139,7 +169,7 @@
     </section>
   </main>
 
-  <!-- フッター（Yahoo! API 規約準拠クレジット表記） -->
+  <!-- フッター -->
   <footer class="border-t border-amber-200/70 bg-white py-4 px-3 text-center text-xs text-stone-500 space-y-1">
     <p>東京・神奈川の朝ごはん特化検索「あさごはんサーチ」</p>
     <p>
@@ -180,7 +210,6 @@
         </div>
       </div>
 
-      <!-- 外部リンクボタン -->
       <div class="grid grid-cols-1 gap-2.5">
         <a id="btnGoogleMaps" href="#" target="_blank" rel="noopener noreferrer"
            class="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-sm transition">
@@ -205,14 +234,23 @@
   <script>
     const TIME_OPTIONS = [
       { value: "now", label: "今営業中" },
+      { value: "custom", label: "🗓️ 曜日・時間指定" },
+      { value: "Mon,5", label: "平日 5時" },
       { value: "Mon,6", label: "平日 6時" },
       { value: "Mon,7", label: "平日 7時" },
       { value: "Mon,8", label: "平日 8時" },
+      { value: "Sat,5", label: "土日 5時" },
+      { value: "Sat,6", label: "土日 6時" },
       { value: "Sat,7", label: "土日 7時" },
       { value: "Sat,8", label: "土日 8時" },
       { value: "Sat,9", label: "土日 9時" },
       { value: "any", label: "時間指定なし" }
     ];
+
+    const DAY_LABELS = {
+      Mon: "月曜", Tue: "火曜", Wed: "水曜", Thu: "木曜",
+      Fri: "金曜", Sat: "土曜", Sun: "日曜"
+    };
 
     const CATEGORY_OPTIONS = [
       { value: "all", label: "すべて" },
@@ -228,11 +266,14 @@
       lon: null,
       place: "",
       locationLabel: "現在地",
-      open: "now",
+      timeMode: "now",       // TIME_OPTIONS の value ("custom" 含む)
+      open: "now",           // API に渡す実際の値
+      customDay: "Mon",
+      customHour: "7",
       category: "all",
       dist: "1.5",
       sort: "dist",
-      excludeChain: false,
+      excludeChain: true,    // デフォルトでチェーン店除外ON
       view: "list",
       shops: [],
       selectedShop: null
@@ -246,6 +287,10 @@
       placeInput: document.getElementById("placeInput"),
       gpsBtn: document.getElementById("gpsBtn"),
       timeChips: document.getElementById("timeChips"),
+      customTimeBar: document.getElementById("customTimeBar"),
+      customDaySelect: document.getElementById("customDaySelect"),
+      customHourSelect: document.getElementById("customHourSelect"),
+      applyCustomTimeBtn: document.getElementById("applyCustomTimeBtn"),
       categoryChips: document.getElementById("categoryChips"),
       distSelect: document.getElementById("distSelect"),
       excludeChainToggle: document.getElementById("excludeChainToggle"),
@@ -270,15 +315,24 @@
       return `${(m / 1000).toFixed(1)}km`;
     }
 
+    function getCurrentTimeLabel() {
+      if (state.timeMode === "custom") {
+        return `${DAY_LABELS[state.customDay] || state.customDay} ${state.customHour}時台`;
+      }
+      return TIME_OPTIONS.find((t) => t.value === state.timeMode)?.label || "";
+    }
+
     function renderChips() {
       el.timeChips.innerHTML = TIME_OPTIONS.map((opt) => {
-        const active = state.open === opt.value;
+        const active = state.timeMode === opt.value;
         return `<button data-time="${opt.value}" class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition ${
           active
             ? "bg-amber-500 text-white shadow-sm"
             : "bg-white text-stone-600 border border-amber-200/80 hover:bg-amber-50"
         }">${opt.label}</button>`;
       }).join("");
+
+      el.customTimeBar.classList.toggle("hidden", state.timeMode !== "custom");
 
       el.categoryChips.innerHTML = CATEGORY_OPTIONS.map((opt) => {
         const active = state.category === opt.value;
@@ -291,9 +345,17 @@
 
       el.timeChips.querySelectorAll("button").forEach((btn) => {
         btn.addEventListener("click", () => {
-          state.open = btn.dataset.time;
-          renderChips();
-          fetchShops();
+          const val = btn.dataset.time;
+          state.timeMode = val;
+          if (val === "custom") {
+            state.open = `${state.customDay},${state.customHour}`;
+            renderChips();
+            fetchShops();
+          } else {
+            state.open = val;
+            renderChips();
+            fetchShops();
+          }
         });
       });
 
@@ -314,8 +376,9 @@
 
     function renderResults() {
       const filtered = getFilteredShops();
-      const timeLabel = TIME_OPTIONS.find((t) => t.value === state.open)?.label || "";
-      el.statusText.textContent = `${state.locationLabel} ・ ${timeLabel} ・ ${filtered.length}件`;
+      const hiddenChains = state.shops.length - filtered.length;
+      const chainNote = state.excludeChain && hiddenChains > 0 ? `（チェーン${hiddenChains}件非表示）` : "";
+      el.statusText.textContent = `${state.locationLabel} ・ ${getCurrentTimeLabel()} ・ ${filtered.length}件${chainNote}`;
 
       renderList(filtered);
       if (state.view === "map") {
@@ -328,18 +391,19 @@
         const showRelaxBtn = state.open !== "any";
         el.listView.innerHTML = `
           <div class="bg-white border border-amber-200/70 rounded-2xl p-6 text-center space-y-3 my-2">
-            <p class="text-2xl">🥐</p>
+            <p class="text-2xl">🍳</p>
             <p class="font-bold text-sm text-stone-800">条件に合うお店が見つかりませんでした</p>
             <p class="text-xs text-stone-500 leading-relaxed">
-              Yahoo!のデータベースに営業時間情報が未登録の個人店は「時間指定」から漏れることがあります。半径を広げるか、時間指定を外してお試しください。
+              個人経営のお店はYahoo!側に営業時間データが未登録なことが多く、「時間指定」から漏れる場合があります。半径を広げるか、時間指定を外してお試しください。
             </p>
-            <div class="flex items-center justify-center gap-2 pt-1">
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
               ${showRelaxBtn ? `<button id="relaxTimeBtn" class="px-4 py-2 rounded-full bg-amber-500 text-white text-xs font-bold shadow-sm">時間指定なしで探す</button>` : ""}
               ${state.excludeChain ? `<button id="relaxChainBtn" class="px-4 py-2 rounded-full bg-stone-100 text-stone-700 text-xs font-semibold">チェーン店も含める</button>` : ""}
             </div>
           </div>
         `;
         document.getElementById("relaxTimeBtn")?.addEventListener("click", () => {
+          state.timeMode = "any";
           state.open = "any";
           renderChips();
           fetchShops();
@@ -581,6 +645,7 @@
       }[m]));
     }
 
+    // イベント登録
     el.placeForm.addEventListener("submit", (e) => {
       e.preventDefault();
       const val = el.placeInput.value.trim();
@@ -591,6 +656,14 @@
     });
 
     el.gpsBtn.addEventListener("click", searchByGPS);
+
+    el.applyCustomTimeBtn.addEventListener("click", () => {
+      state.customDay = el.customDaySelect.value;
+      state.customHour = el.customHourSelect.value;
+      state.timeMode = "custom";
+      state.open = `${state.customDay},${state.customHour}`;
+      fetchShops();
+    });
 
     document.querySelectorAll(".quick-area-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -642,6 +715,7 @@
     el.sheetBackdrop.addEventListener("click", closeDetailSheet);
     el.closeSheetBtn.addEventListener("click", closeDetailSheet);
 
+    // 初期起動
     renderChips();
     searchByGPS();
   </script>

@@ -1,18 +1,48 @@
 /**
  * Cloudflare Pages Function: /api/search
  * Yahoo!ローカルサーチAPI & ジオコーダAPIへの安全なプロキシ
- * 環境変数 YAHOO_APP_ID に Yahoo! JAPAN の Client ID を設定してください。
  */
 
 const CHAIN_KEYWORDS = [
-  "マクドナルド", "マック", "モスバーガー", "バーガーキング", "ロッテリア", "ファーストキッチン", "ウェンディーズ", "フレッシュネスバーガー", "ケンタッキー", "KFC", "サブウェイ",
-  "スターバックス", "スタバ", "ドトール", "タリーズ", "サンマルクカフェ", "コメダ珈琲", "エクセルシオール", "ベローチェ", "カフェ・ド・クリエ", "プロント", "上島珈琲", "星乃珈琲", "ルノアール", "珈琲館", "ミスタードーナツ", "ミスド", "クリスピー・クリーム",
-  "吉野家", "松屋", "すき家", "なか卯", "富士そば", "ゆで太郎", "小諸そば", "箱根そば", "いろり庵きらく", "丸亀製麺", "はなまるうどん", "日高屋", "幸楽苑", "リンガーハット", "てんや", "大戸屋", "やよい軒", "松のや",
-  "ガスト", "デニーズ", "ジョナサン", "ロイヤルホスト", "サイゼリヤ", "ココス", "バーミヤン", "夢庵", "ジョイフル", "びっくりドンキー", "ヴィ・ド・フランス", "サンジェルマン", "リトルマーメイド", "アンデルセン"
+  // ハンバーガー・ファストフード
+  "マクドナルド", "マック", "mcdonald", "モスバーガー", "mosburger", "バーガーキング", "burgerking",
+  "ロッテリア", "ゼッテリア", "ファーストキッチン", "ウェンディーズ", "フレッシュネスバーガー",
+  "ケンタッキー", "kfc", "サブウェイ", "subway", "ドムドム", "シェイクシャック",
+  // カフェ・喫茶チェーン
+  "スターバックス", "スタバ", "starbucks", "ドトール", "doutor", "タリーズ", "tullys",
+  "サンマルクカフェ", "コメダ珈琲", "エクセルシオール", "ベローチェ", "カフェドクリエ", "プロント", "pronto",
+  "上島珈琲", "星乃珈琲", "ルノアール", "珈琲館", "ミスタードーナツ", "ミスド", "クリスピークリーム",
+  "ベックスコーヒー", "beckscoffee", "ホリーズカフェ", "セガフレード", "シアトルズベスト", "コスタコーヒー",
+  "高倉町珈琲", "むさしの森珈琲", "倉式珈琲", "椿屋珈琲", "元町珈琲", "支留比亜珈琲", "モリバコーヒー",
+  "カフェレクセル", "アフタヌーンティー", "ナナズグリーンティー", "ゴンチャ", "gongcha", "ディーンアンドデルーカ", "dean&deluca",
+  // 牛丼・定食・そば・うどん・ラーメンチェーン
+  "吉野家", "松屋", "すき家", "なか卯", "松のや", "マイカリー食堂", "かつや", "からやま",
+  "富士そば", "ゆで太郎", "もつ次郎", "小諸そば", "箱根そば", "いろり庵きらく", "しぶそば", "めとろ庵", "文殊", "よもだそば",
+  "丸亀製麺", "はなまるうどん", "山田うどん", "日高屋", "幸楽苑", "リンガーハット", "てんや", "大戸屋", "やよい軒",
+  "餃子の王将", "大阪王将", "バーミヤン", "一蘭", "一風堂", "天下一品", "山岡家", "町田商店", "壱角家", "ラーメンショップ",
+  "スシロー", "くら寿司", "はま寿司", "かっぱ寿司", "磯丸水産", "鳥貴族", "串カツ田中", "ココイチ", "coco壱番屋", "ゴーゴーカレー",
+  // ファミレス
+  "ガスト", "デニーズ", "ジョナサン", "ロイヤルホスト", "サイゼリヤ", "ココス", "夢庵", "藍屋", "ジョイフル",
+  "びっくりドンキー", "ビッグボーイ", "ジョリーパスタ", "しゃぶ葉", "ステーキ宮", "ブロンコビリー", "バーミヤン",
+  // ベーカリー・テイクアウト・弁当・コンビニ系チェーン
+  "ヴィドフランス", "viedefrance", "デリフランス", "サンジェルマン", "リトルマーメイド", "アンデルセン",
+  "ポンパドウル", "神戸屋", "ポールボキューズ", "ドンク", "donq", "アンティーク", "ハートブレッド",
+  "ほっともっと", "ほっかほっか亭", "オリジン弁当", "キッチンオリジン", "セブンイレブン", "ローソン", "ファミリーマート", "ミニストップ", "ニューデイズ", "newdays",
+  "サーティワン", "築地銀だこ", "ビアードパパ", "崎陽軒", "成城石井", "カルディ"
 ];
 
+function normalizeText(str = "") {
+  return str
+    .toLowerCase()
+    .replace(/[Ａ-Ｚａ-ｚ０-９]/g, (s) => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+    .replace(/[\s　・･\-‐ー＿_'’"”()（）]/g, "");
+}
+
+const NORMALIZED_CHAINS = CHAIN_KEYWORDS.map(normalizeText);
+
 function isChainStore(name = "") {
-  return CHAIN_KEYWORDS.some((kw) => name.includes(kw));
+  const norm = normalizeText(name);
+  return NORMALIZED_CHAINS.some((kw) => kw && norm.includes(kw));
 }
 
 function calcDistanceMeters(lat1, lon1, lat2, lon2) {
@@ -105,6 +135,34 @@ async function resolvePlaceToCoords(place, appId) {
   return null;
 }
 
+function buildYahooUrl({ appId, lat, lon, dist, sort, category, openParam, start }) {
+  const yahooUrl = new URL("https://map.yahooapis.jp/search/local/V1/localSearch");
+  yahooUrl.searchParams.set("appid", appId);
+  yahooUrl.searchParams.set("output", "json");
+  yahooUrl.searchParams.set("lat", String(lat));
+  yahooUrl.searchParams.set("lon", String(lon));
+  yahooUrl.searchParams.set("dist", String(dist));
+  yahooUrl.searchParams.set("sort", sort);
+  yahooUrl.searchParams.set("results", "100");
+  yahooUrl.searchParams.set("start", String(start));
+
+  if (category === "cafe") {
+    yahooUrl.searchParams.set("gc", "0115");
+  } else if (category === "washoku") {
+    yahooUrl.searchParams.set("gc", "0101");
+  } else if (category === "bakery") {
+    yahooUrl.searchParams.set("gc", "01");
+    yahooUrl.searchParams.set("query", "パン");
+  } else {
+    yahooUrl.searchParams.set("gc", "01");
+  }
+
+  if (openParam && openParam !== "any") {
+    yahooUrl.searchParams.set("open", openParam);
+  }
+  return yahooUrl.toString();
+}
+
 export async function onRequestGet(context) {
   const { request, env } = context;
   const appId = env.YAHOO_APP_ID;
@@ -152,45 +210,34 @@ export async function onRequestGet(context) {
       resolvedName = "渋谷駅周辺";
     }
 
-    const yahooUrl = new URL("https://map.yahooapis.jp/search/local/V1/localSearch");
-    yahooUrl.searchParams.set("appid", appId);
-    yahooUrl.searchParams.set("output", "json");
-    yahooUrl.searchParams.set("lat", String(lat));
-    yahooUrl.searchParams.set("lon", String(lon));
-    yahooUrl.searchParams.set("dist", String(dist));
-    yahooUrl.searchParams.set("sort", sort);
-    yahooUrl.searchParams.set("results", "100");
-
-    if (category === "cafe") {
-      yahooUrl.searchParams.set("gc", "0115");
-    } else if (category === "washoku") {
-      yahooUrl.searchParams.set("gc", "0101");
-    } else if (category === "bakery") {
-      yahooUrl.searchParams.set("gc", "01");
-      yahooUrl.searchParams.set("query", "パン");
-    } else {
-      yahooUrl.searchParams.set("gc", "01");
-    }
-
-    if (openParam && openParam !== "any") {
-      yahooUrl.searchParams.set("open", openParam);
-    }
-
-    const apiRes = await fetch(yahooUrl.toString());
-    if (!apiRes.ok) {
-      const errText = await apiRes.text();
+    // 1ページ目(1〜100件)を取得。100件フルで返ってきた場合は2ページ目(101〜200件)も取得して個人店を拾いやすくする
+    const res1 = await fetch(buildYahooUrl({ appId, lat, lon, dist, sort, category, openParam, start: 1 }));
+    if (!res1.ok) {
+      const errText = await res1.text();
       return new Response(
         JSON.stringify({
-          error: `Yahoo! APIの呼び出しに失敗しました (HTTP ${apiRes.status})`,
+          error: `Yahoo! APIの呼び出しに失敗しました (HTTP ${res1.status})`,
           detail: errText.slice(0, 200)
         }),
         { status: 502, headers: { "Content-Type": "application/json; charset=utf-8" } }
       );
     }
 
-    const data = await apiRes.json();
-    const features = data.Feature || [];
+    const data1 = await res1.json();
+    let features = data1.Feature || [];
 
+    if (features.length === 100) {
+      const res2 = await fetch(buildYahooUrl({ appId, lat, lon, dist, sort, category, openParam, start: 101 }));
+      if (res2.ok) {
+        const data2 = await res2.json();
+        if (Array.isArray(data2.Feature)) {
+          features = features.concat(data2.Feature);
+        }
+      }
+    }
+
+    // 重複IDを除去しつつ整形
+    const seen = new Set();
     let shops = features
       .map((f) => {
         const coords = f?.Geometry?.Coordinates;
@@ -198,12 +245,16 @@ export async function onRequestGet(context) {
         const [shopLonStr, shopLatStr] = coords.split(",");
         const shopLat = parseFloat(shopLatStr);
         const shopLon = parseFloat(shopLonStr);
+        const id = f.Id || `${shopLat}-${shopLon}-${f.Name}`;
+        if (seen.has(id)) return null;
+        seen.add(id);
+
         const prop = f.Property || {};
         const genres = (prop.Genre || []).map((g) => g.Name).filter(Boolean);
         const classified = classifyMorningCategory(f.Name, genres);
 
         return {
-          id: f.Id || `${shopLat}-${shopLon}-${f.Name}`,
+          id,
           name: f.Name || "名称不明",
           address: prop.Address || "住所情報なし",
           tel: prop.Tel1 || "",
