@@ -1,6 +1,6 @@
 /**
  * Cloudflare Pages Function: /api/search
- * Yahoo!ローカルサーチAPI & ジオコーダAPIへの安全なプロキシ
+ * 全国対応・Yahoo!ローカルサーチAPI & ジオコーダAPIへの安全なプロキシ
  */
 
 const CHAIN_KEYWORDS = [
@@ -15,6 +15,7 @@ const CHAIN_KEYWORDS = [
   "ベックスコーヒー", "beckscoffee", "ホリーズカフェ", "セガフレード", "シアトルズベスト", "コスタコーヒー",
   "高倉町珈琲", "むさしの森珈琲", "倉式珈琲", "椿屋珈琲", "元町珈琲", "支留比亜珈琲", "モリバコーヒー",
   "カフェレクセル", "アフタヌーンティー", "ナナズグリーンティー", "ゴンチャ", "gongcha", "ディーンアンドデルーカ", "dean&deluca",
+  "コメダ和喫茶", "おかげ庵", "カフェ英国屋", "英國屋", "からふね屋",
   // 牛丼・定食・そば・うどん・ラーメンチェーン
   "吉野家", "松屋", "すき家", "なか卯", "松のや", "マイカリー食堂", "かつや", "からやま",
   "富士そば", "ゆで太郎", "もつ次郎", "小諸そば", "箱根そば", "いろり庵きらく", "しぶそば", "めとろ庵", "文殊", "よもだそば",
@@ -23,7 +24,7 @@ const CHAIN_KEYWORDS = [
   "スシロー", "くら寿司", "はま寿司", "かっぱ寿司", "磯丸水産", "鳥貴族", "串カツ田中", "ココイチ", "coco壱番屋", "ゴーゴーカレー",
   // ファミレス
   "ガスト", "デニーズ", "ジョナサン", "ロイヤルホスト", "サイゼリヤ", "ココス", "夢庵", "藍屋", "ジョイフル",
-  "びっくりドンキー", "ビッグボーイ", "ジョリーパスタ", "しゃぶ葉", "ステーキ宮", "ブロンコビリー", "バーミヤン",
+  "びっくりドンキー", "ビッグボーイ", "ジョリーパスタ", "しゃぶ葉", "ステーキ宮", "ブロンコビリー",
   // ベーカリー・テイクアウト・弁当・コンビニ系チェーン
   "ヴィドフランス", "viedefrance", "デリフランス", "サンジェルマン", "リトルマーメイド", "アンデルセン",
   "ポンパドウル", "神戸屋", "ポールボキューズ", "ドンク", "donq", "アンティーク", "ハートブレッド",
@@ -80,6 +81,7 @@ function getCategoryLabel(cat, genres = []) {
 }
 
 async function resolvePlaceToCoords(place, appId) {
+  // 全国対応：まずはYahoo!ジオコーダAPIで地名・住所・駅名を検索
   const geoUrl = new URL("https://map.yahooapis.jp/geocode/V1/geoCoder");
   geoUrl.searchParams.set("appid", appId);
   geoUrl.searchParams.set("query", place);
@@ -90,22 +92,18 @@ async function resolvePlaceToCoords(place, appId) {
   if (geoRes.ok) {
     const geoData = await geoRes.json();
     const features = geoData.Feature || [];
-    const preferred =
-      features.find((f) => {
-        const addr = f?.Property?.Address || "";
-        return addr.startsWith("東京都") || addr.startsWith("神奈川県");
-      }) || features[0];
-
-    if (preferred?.Geometry?.Coordinates) {
-      const [lonStr, latStr] = preferred.Geometry.Coordinates.split(",");
+    const top = features[0];
+    if (top?.Geometry?.Coordinates) {
+      const [lonStr, latStr] = top.Geometry.Coordinates.split(",");
       return {
         lat: parseFloat(latStr),
         lon: parseFloat(lonStr),
-        resolvedName: preferred.Name || place
+        resolvedName: top.Name || place
       };
     }
   }
 
+  // 見つからない場合はローカルサーチAPIで施設名・駅名・観光地名を検索
   const fallbackUrl = new URL("https://map.yahooapis.jp/search/local/V1/localSearch");
   fallbackUrl.searchParams.set("appid", appId);
   fallbackUrl.searchParams.set("query", place);
@@ -116,18 +114,13 @@ async function resolvePlaceToCoords(place, appId) {
   if (fbRes.ok) {
     const fbData = await fbRes.json();
     const features = fbData.Feature || [];
-    const preferred =
-      features.find((f) => {
-        const addr = f?.Property?.Address || "";
-        return addr.startsWith("東京都") || addr.startsWith("神奈川県");
-      }) || features[0];
-
-    if (preferred?.Geometry?.Coordinates) {
-      const [lonStr, latStr] = preferred.Geometry.Coordinates.split(",");
+    const top = features[0];
+    if (top?.Geometry?.Coordinates) {
+      const [lonStr, latStr] = top.Geometry.Coordinates.split(",");
       return {
         lat: parseFloat(latStr),
         lon: parseFloat(lonStr),
-        resolvedName: preferred.Name || place
+        resolvedName: top.Name || place
       };
     }
   }
@@ -135,7 +128,7 @@ async function resolvePlaceToCoords(place, appId) {
   return null;
 }
 
-function buildYahooUrl({ appId, lat, lon, dist, sort, category, openParam, start }) {
+function buildYahooUrl({ appId, lat, lon, dist, sort, category, openParam, start, extraQuery }) {
   const yahooUrl = new URL("https://map.yahooapis.jp/search/local/V1/localSearch");
   yahooUrl.searchParams.set("appid", appId);
   yahooUrl.searchParams.set("output", "json");
@@ -152,9 +145,12 @@ function buildYahooUrl({ appId, lat, lon, dist, sort, category, openParam, start
     yahooUrl.searchParams.set("gc", "0101");
   } else if (category === "bakery") {
     yahooUrl.searchParams.set("gc", "01");
-    yahooUrl.searchParams.set("query", "パン");
+    yahooUrl.searchParams.set("query", extraQuery || "パン");
   } else {
     yahooUrl.searchParams.set("gc", "01");
+    if (extraQuery) {
+      yahooUrl.searchParams.set("query", extraQuery);
+    }
   }
 
   if (openParam && openParam !== "any") {
@@ -182,6 +178,7 @@ export async function onRequestGet(context) {
   const place = (url.searchParams.get("place") || "").trim();
   const openParam = (url.searchParams.get("open") || "now").trim();
   const category = (url.searchParams.get("category") || "all").trim();
+  const extraQuery = (url.searchParams.get("q") || "").trim();
   const dist = Math.min(Math.max(parseFloat(url.searchParams.get("dist") || "1.5"), 0.3), 10);
   const sort = url.searchParams.get("sort") === "hybrid" ? "hybrid" : "dist";
 
@@ -205,13 +202,12 @@ export async function onRequestGet(context) {
     }
 
     if (Number.isNaN(lat) || Number.isNaN(lon)) {
-      lat = 35.658034;
-      lon = 139.701636;
-      resolvedName = "渋谷駅周辺";
+      lat = 35.681236;
+      lon = 139.767125;
+      resolvedName = "東京駅周辺";
     }
 
-    // 1ページ目(1〜100件)を取得。100件フルで返ってきた場合は2ページ目(101〜200件)も取得して個人店を拾いやすくする
-    const res1 = await fetch(buildYahooUrl({ appId, lat, lon, dist, sort, category, openParam, start: 1 }));
+    const res1 = await fetch(buildYahooUrl({ appId, lat, lon, dist, sort, category, openParam, start: 1, extraQuery }));
     if (!res1.ok) {
       const errText = await res1.text();
       return new Response(
@@ -227,7 +223,7 @@ export async function onRequestGet(context) {
     let features = data1.Feature || [];
 
     if (features.length === 100) {
-      const res2 = await fetch(buildYahooUrl({ appId, lat, lon, dist, sort, category, openParam, start: 101 }));
+      const res2 = await fetch(buildYahooUrl({ appId, lat, lon, dist, sort, category, openParam, start: 101, extraQuery }));
       if (res2.ok) {
         const data2 = await res2.json();
         if (Array.isArray(data2.Feature)) {
@@ -236,7 +232,6 @@ export async function onRequestGet(context) {
       }
     }
 
-    // 重複IDを除去しつつ整形
     const seen = new Set();
     let shops = features
       .map((f) => {

@@ -10,7 +10,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <title>あさごはんサーチ｜東京・神奈川の朝ごはん検索</title>
+  <title>あさごはんサーチ｜全国の朝ごはん特化検索</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -23,7 +23,7 @@
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    #map { height: calc(100vh - 265px); min-height: 360px; width: 100%; z-index: 1; }
+    #map { height: calc(100vh - 270px); min-height: 360px; width: 100%; z-index: 1; }
     .sheet-backdrop { transition: opacity 0.25s ease; }
     .sheet-panel { transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
   </style>
@@ -33,18 +33,17 @@
   <!-- 上部固定ヘッダー -->
   <header class="sticky top-0 z-30 bg-[#FFFBF5]/95 backdrop-blur border-b border-amber-200/70 shadow-sm">
     <div class="max-w-xl mx-auto px-3 pt-2.5 pb-2 space-y-2">
-      <!-- タイトル＆現在地・検索バー -->
-      <div class="flex items-center gap-2">
+      <!-- タイトル＆検索バー＆現在地＆保存リスト -->
+      <div class="flex items-center gap-1.5">
         <div class="flex items-center gap-1.5 shrink-0">
           <img src="/icons/icon-192.png" alt="あさごはんアイコン" class="w-7 h-7 rounded-lg shadow-sm border border-amber-200/80" />
-          <h1 class="font-bold text-base tracking-tight text-amber-950">あさごはん</h1>
         </div>
-        <form id="placeForm" class="flex-1 flex items-center bg-white border border-amber-200 rounded-full px-3 py-1.5 shadow-inner focus-within:border-amber-500">
+        <form id="placeForm" class="flex-1 flex items-center bg-white border border-amber-200 rounded-full px-3 py-1.5 shadow-inner focus-within:border-amber-500 min-w-0">
           <input
             id="placeInput"
             type="text"
-            placeholder="駅名・街名（例：横浜、吉祥寺）"
-            class="w-full text-sm bg-transparent outline-none placeholder:text-stone-400"
+            placeholder="全国の駅・街名（例：名古屋、京都）"
+            class="w-full text-sm bg-transparent outline-none placeholder:text-stone-400 min-w-0"
           />
           <button type="submit" class="text-amber-600 font-semibold text-xs px-1.5 shrink-0">検索</button>
         </form>
@@ -56,12 +55,20 @@
         >
           📍現在地
         </button>
+        <button
+          id="openSavedBtn"
+          type="button"
+          title="お気に入り・行ったお店"
+          class="relative shrink-0 bg-white hover:bg-amber-50 active:scale-95 border border-amber-200 text-amber-900 text-xs font-semibold px-2.5 py-2 rounded-full shadow-sm transition"
+        >
+          ❤️<span id="savedCountBadge" class="ml-0.5 text-[11px] font-bold text-amber-700">0</span>
+        </button>
       </div>
 
       <!-- 時間・曜日クイックフィルター -->
       <div id="timeChips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"></div>
 
-      <!-- 曜日・時間帯カスタム指定パネル（「曜日・時間を指定」選択時に表示） -->
+      <!-- 曜日・時間帯カスタム指定パネル -->
       <div id="customTimeBar" class="hidden flex items-center gap-2 bg-amber-50/90 border border-amber-200 rounded-xl px-2.5 py-1.5 text-xs">
         <span class="text-amber-900 font-semibold shrink-0">詳細指定:</span>
         <select id="customDaySelect" class="bg-white border border-amber-300 rounded-lg px-2 py-1 text-xs font-medium text-stone-800 outline-none">
@@ -91,22 +98,30 @@
       <!-- 朝カテゴリフィルター -->
       <div id="categoryChips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"></div>
 
-      <!-- サブコントロール（半径・チェーン店除外・リスト/マップ切替） -->
+      <!-- サブコントロール（半径・チェーン店除外＋設定・リスト/マップ切替） -->
       <div class="flex items-center justify-between gap-2 pt-0.5 text-xs">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5">
           <select id="distSelect" class="bg-white border border-amber-200 rounded-lg px-2 py-1 text-xs text-stone-700 outline-none">
             <option value="0.5">500m</option>
             <option value="1">1km</option>
             <option value="1.5" selected>1.5km</option>
             <option value="3">3km</option>
           </select>
-          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+          <label class="inline-flex items-center gap-1 cursor-pointer select-none">
             <input id="excludeChainToggle" type="checkbox" checked class="accent-amber-600 w-4 h-4 rounded" />
-            <span class="font-medium text-stone-700">チェーン店除外</span>
+            <span class="font-medium text-stone-700">チェーン除外</span>
           </label>
+          <button
+            id="openExcludeModalBtn"
+            type="button"
+            title="マイ除外ワード設定"
+            class="px-1.5 py-0.5 rounded-md bg-stone-100 hover:bg-stone-200 text-stone-600 text-[11px] font-medium"
+          >
+            ⚙️<span id="customExcludeCount" class="ml-0.5"></span>
+          </button>
         </div>
 
-        <div class="inline-flex bg-amber-100/80 p-0.5 rounded-lg border border-amber-200">
+        <div class="inline-flex bg-amber-100/80 p-0.5 rounded-lg border border-amber-200 shrink-0">
           <button id="viewListBtn" type="button" class="px-2.5 py-1 rounded-md font-semibold bg-white text-amber-900 shadow-sm">リスト</button>
           <button id="viewMapBtn" type="button" class="px-2.5 py-1 rounded-md font-semibold text-stone-600">マップ</button>
         </div>
@@ -117,23 +132,31 @@
   <!-- メインエリア -->
   <main class="flex-1 max-w-xl w-full mx-auto">
     <!-- ステータスバー -->
-    <div class="px-3 pt-2.5 pb-1.5 flex items-center justify-between text-xs text-stone-500">
+    <div class="px-3 pt-2.5 pb-1 flex items-center justify-between text-xs text-stone-500">
       <div id="statusText" class="truncate">現在地を取得しています...</div>
       <button id="sortBtn" type="button" class="shrink-0 text-amber-700 font-medium underline underline-offset-2 ml-2">
         近い順
       </button>
     </div>
 
-    <!-- クイックエリア（東京・神奈川主要駅） -->
-    <div id="quickAreas" class="px-3 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-      <span class="text-[11px] text-stone-400 shrink-0">主要エリア:</span>
-      <button data-place="渋谷駅" class="quick-area-btn shrink-0 text-xs bg-white border border-amber-200/80 px-2.5 py-1 rounded-full text-stone-700 hover:bg-amber-50">渋谷</button>
-      <button data-place="新宿駅" class="quick-area-btn shrink-0 text-xs bg-white border border-amber-200/80 px-2.5 py-1 rounded-full text-stone-700 hover:bg-amber-50">新宿</button>
-      <button data-place="東京駅" class="quick-area-btn shrink-0 text-xs bg-white border border-amber-200/80 px-2.5 py-1 rounded-full text-stone-700 hover:bg-amber-50">東京</button>
-      <button data-place="築地駅" class="quick-area-btn shrink-0 text-xs bg-white border border-amber-200/80 px-2.5 py-1 rounded-full text-stone-700 hover:bg-amber-50">築地</button>
-      <button data-place="横浜駅" class="quick-area-btn shrink-0 text-xs bg-white border border-amber-200/80 px-2.5 py-1 rounded-full text-stone-700 hover:bg-amber-50">横浜</button>
-      <button data-place="桜木町駅" class="quick-area-btn shrink-0 text-xs bg-white border border-amber-200/80 px-2.5 py-1 rounded-full text-stone-700 hover:bg-amber-50">みなとみらい</button>
-      <button data-place="鎌倉駅" class="quick-area-btn shrink-0 text-xs bg-white border border-amber-200/80 px-2.5 py-1 rounded-full text-stone-700 hover:bg-amber-50">鎌倉</button>
+    <!-- 最近検索した街（履歴がある場合のみ表示） -->
+    <div id="recentHistoryRow" class="hidden px-3 pb-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      <span class="text-[11px] text-stone-400 shrink-0">履歴:</span>
+      <div id="recentHistoryChips" class="flex items-center gap-1.5"></div>
+    </div>
+
+    <!-- 全国ご当地朝ごはんプリセット -->
+    <div id="presetAreas" class="px-3 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      <span class="text-[11px] text-amber-700 font-semibold shrink-0">ご当地朝:</span>
+      <button data-place="名古屋駅" data-cat="cafe" data-label="名古屋モーニング" class="preset-btn shrink-0 text-xs bg-white border border-amber-200/80 px-2.5 py-1 rounded-full text-stone-700 hover:bg-amber-50">🏯 名古屋モーニング</button>
+      <button data-place="烏丸駅" data-cat="cafe" data-label="京都の朝喫茶" class="preset-btn shrink-0 text-xs bg-white border border-amber-200/80 px-2.5 py-1 rounded-full text-stone-700 hover:bg-amber-50">🍵 京都の朝喫茶</button>
+      <button data-place="築地駅" data-cat="washoku" data-label="築地の市場めし" class="preset-btn shrink-0 text-xs bg-white border border-amber-200/80 px-2.5 py-1 rounded-full text-stone-700 hover:bg-amber-50">🐟 築地・市場めし</button>
+      <button data-place="札幌 二条市場" data-cat="washoku" data-label="札幌・二条市場" class="preset-btn shrink-0 text-xs bg-white border border-amber-200/80 px-2.5 py-1 rounded-full text-stone-700 hover:bg-amber-50">🦀 札幌・二条市場</button>
+      <button data-place="喜多方駅" data-cat="noodle" data-label="喜多方の朝ラー" class="preset-btn shrink-0 text-xs bg-white border border-amber-200/80 px-2.5 py-1 rounded-full text-stone-700 hover:bg-amber-50">🍜 喜多方朝ラー</button>
+      <button data-place="鎌倉駅" data-cat="all" data-label="鎌倉モーニング" class="preset-btn shrink-0 text-xs bg-white border border-amber-200/80 px-2.5 py-1 rounded-full text-stone-700 hover:bg-amber-50">🌊 鎌倉</button>
+      <button data-place="博多駅" data-cat="all" data-label="博多の朝ごはん" class="preset-btn shrink-0 text-xs bg-white border border-amber-200/80 px-2.5 py-1 rounded-full text-stone-700 hover:bg-amber-50">🍲 博多</button>
+      <button data-place="金沢 近江町市場" data-cat="washoku" data-label="金沢・近江町市場" class="preset-btn shrink-0 text-xs bg-white border border-amber-200/80 px-2.5 py-1 rounded-full text-stone-700 hover:bg-amber-50">🍣 金沢市場</button>
+      <button data-place="那覇 牧志公設市場" data-cat="all" data-label="那覇の朝ごはん" class="preset-btn shrink-0 text-xs bg-white border border-amber-200/80 px-2.5 py-1 rounded-full text-stone-700 hover:bg-amber-50">🌺 那覇</button>
     </div>
 
     <!-- ローディング -->
@@ -152,7 +175,17 @@
 
     <!-- マップ表示 -->
     <section id="mapView" class="hidden relative">
+      <!-- マップ移動時に表示される「このエリアで再検索」ボタン -->
+      <button
+        id="mapResearchBtn"
+        type="button"
+        class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[500] bg-amber-600 hover:bg-amber-700 active:scale-95 text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg border border-white/40 transition"
+      >
+        🔍 このエリアで再検索
+      </button>
+
       <div id="map"></div>
+
       <div id="mapMiniCard" class="hidden absolute bottom-4 left-3 right-3 z-[500] bg-white rounded-2xl shadow-lg border border-amber-200 p-3.5 cursor-pointer">
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
@@ -171,7 +204,7 @@
 
   <!-- フッター -->
   <footer class="border-t border-amber-200/70 bg-white py-4 px-3 text-center text-xs text-stone-500 space-y-1">
-    <p>東京・神奈川の朝ごはん特化検索「あさごはんサーチ」</p>
+    <p>全国の朝ごはん特化検索「あさごはんサーチ」</p>
     <p>
       <a href="https://developer.yahoo.co.jp/sitemap/" target="_blank" rel="noopener noreferrer" class="underline hover:text-amber-700">
         Web Services by Yahoo! JAPAN
@@ -179,10 +212,13 @@
     </p>
   </footer>
 
+  <!-- トースト通知 -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] hidden bg-stone-900/90 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg"></div>
+
   <!-- 店舗詳細ボトムシート -->
   <div id="detailSheet" class="fixed inset-0 z-50 hidden">
     <div id="sheetBackdrop" class="sheet-backdrop absolute inset-0 bg-black/40 opacity-0"></div>
-    <div id="sheetPanel" class="sheet-panel absolute bottom-0 left-0 right-0 max-w-xl mx-auto bg-white rounded-t-3xl shadow-2xl translate-y-full p-5 pb-8 space-y-4">
+    <div id="sheetPanel" class="sheet-panel absolute bottom-0 left-0 right-0 max-w-xl mx-auto bg-white rounded-t-3xl shadow-2xl translate-y-full p-5 pb-7 space-y-3.5 max-h-[88vh] overflow-y-auto">
       <div class="w-10 h-1.5 bg-stone-300 rounded-full mx-auto"></div>
 
       <div class="space-y-1.5">
@@ -193,6 +229,19 @@
         </div>
         <h2 id="detailName" class="text-lg font-bold text-stone-900 leading-snug"></h2>
         <p id="detailCatch" class="text-xs text-amber-800 bg-amber-50 px-2.5 py-1.5 rounded-lg hidden"></p>
+      </div>
+
+      <!-- 行きたい・行った・シェア ボタン行 -->
+      <div class="grid grid-cols-3 gap-2">
+        <button id="btnToggleFav" type="button" class="flex items-center justify-center gap-1 py-2 rounded-xl border text-xs font-bold transition">
+          🤍 行きたい
+        </button>
+        <button id="btnToggleVisited" type="button" class="flex items-center justify-center gap-1 py-2 rounded-xl border text-xs font-bold transition">
+          ☑️ 行った
+        </button>
+        <button id="btnShareShop" type="button" class="flex items-center justify-center gap-1 py-2 rounded-xl border border-stone-200 bg-stone-50 hover:bg-stone-100 text-stone-700 text-xs font-bold transition">
+          📤 シェア
+        </button>
       </div>
 
       <div class="space-y-2 text-sm text-stone-700 border-y border-stone-100 py-3">
@@ -210,12 +259,12 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-1 gap-2.5">
+      <div class="grid grid-cols-1 gap-2">
         <a id="btnGoogleMaps" href="#" target="_blank" rel="noopener noreferrer"
            class="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-sm transition">
           🗺️ Googleマップで写真・口コミ・営業時間を見る
         </a>
-        <div class="grid grid-cols-2 gap-2.5">
+        <div class="grid grid-cols-2 gap-2">
           <a id="btnRoute" href="#" target="_blank" rel="noopener noreferrer"
              class="flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-semibold text-xs transition">
             🚶 ルート案内
@@ -227,11 +276,58 @@
         </div>
       </div>
 
-      <button id="closeSheetBtn" type="button" class="w-full py-2 text-xs text-stone-400 font-medium">閉じる</button>
+      <!-- マイ除外チェーン追加ボタン -->
+      <div class="pt-1 flex items-center justify-between border-t border-stone-100">
+        <button id="btnAddThisExclude" type="button" class="text-[11px] text-stone-400 hover:text-red-500 underline underline-offset-2 py-1">
+          🚫 この店名/チェーンを今後の検索から除外
+        </button>
+        <button id="closeSheetBtn" type="button" class="px-3 py-1 text-xs text-stone-500 font-semibold">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- お気に入り・行ったリスト モーダル -->
+  <div id="savedModal" class="fixed inset-0 z-50 hidden">
+    <div id="savedBackdrop" class="absolute inset-0 bg-black/40"></div>
+    <div class="absolute inset-x-0 bottom-0 top-12 max-w-xl mx-auto bg-[#FFFBF5] rounded-t-3xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3.5 bg-white border-b border-amber-200/70 flex items-center justify-between">
+        <h2 class="font-bold text-base text-amber-950">保存した朝ごはん</h2>
+        <button id="closeSavedModalBtn" type="button" class="text-sm text-stone-500 font-semibold px-2 py-1">閉じる</button>
+      </div>
+      <div class="px-4 pt-3 pb-2 flex gap-2 bg-[#FFFBF5]">
+        <button id="tabSavedFav" type="button" class="flex-1 py-2 rounded-xl text-xs font-bold bg-amber-500 text-white shadow-sm">❤️ 行きたい</button>
+        <button id="tabSavedVisited" type="button" class="flex-1 py-2 rounded-xl text-xs font-bold bg-white border border-amber-200 text-stone-600">✅ 行った</button>
+      </div>
+      <div id="savedListContainer" class="flex-1 overflow-y-auto px-4 pb-8 space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- マイ除外ワード管理 モーダル -->
+  <div id="excludeModal" class="fixed inset-0 z-50 hidden">
+    <div id="excludeBackdrop" class="absolute inset-0 bg-black/40"></div>
+    <div class="absolute inset-x-3 top-1/2 -translate-y-1/2 max-w-md mx-auto bg-white rounded-3xl shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-base text-stone-900">⚙️ マイ除外チェーン設定</h2>
+        <button id="closeExcludeModalBtn" type="button" class="text-xs text-stone-400 font-semibold">閉じる</button>
+      </div>
+      <p class="text-xs text-stone-500 leading-relaxed">
+        地域限定チェーンなど、検索結果から隠したい店名ワードを追加できます（「チェーン除外」ONのときに非表示になります）。
+      </p>
+      <form id="addExcludeForm" class="flex gap-2">
+        <input id="excludeWordInput" type="text" placeholder="例：〇〇珈琲、〇〇うどん" class="flex-1 border border-stone-300 rounded-xl px-3 py-2 text-xs outline-none focus:border-amber-500" />
+        <button type="submit" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl shrink-0">追加</button>
+      </form>
+      <div id="customExcludeList" class="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto"></div>
     </div>
   </div>
 
   <script>
+    const STORAGE_KEYS = {
+      SAVED: "asagohan_saved_v4",
+      EXCLUDES: "asagohan_custom_excludes_v4",
+      HISTORY: "asagohan_history_v4"
+    };
+
     const TIME_OPTIONS = [
       { value: "now", label: "今営業中" },
       { value: "custom", label: "🗓️ 曜日・時間指定" },
@@ -266,26 +362,64 @@
       lon: null,
       place: "",
       locationLabel: "現在地",
-      timeMode: "now",       // TIME_OPTIONS の value ("custom" 含む)
-      open: "now",           // API に渡す実際の値
+      timeMode: "now",
+      open: "now",
       customDay: "Mon",
       customHour: "7",
       category: "all",
       dist: "1.5",
       sort: "dist",
-      excludeChain: true,    // デフォルトでチェーン店除外ON
+      excludeChain: true,
       view: "list",
       shops: [],
-      selectedShop: null
+      selectedShop: null,
+      savedTab: "favorite",
+      savedMap: loadJSON(STORAGE_KEYS.SAVED, {}),
+      customExcludes: loadJSON(STORAGE_KEYS.EXCLUDES, []),
+      history: loadJSON(STORAGE_KEYS.HISTORY, [])
     };
 
     let map = null;
     let markersLayer = null;
+    let isProgrammaticMove = false;
+    let toastTimer = null;
+
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function saveJSON(key, val) {
+      try {
+        localStorage.setItem(key, JSON.stringify(val));
+      } catch {}
+    }
+
+    function normalizeText(str = "") {
+      return str
+        .toLowerCase()
+        .replace(/[Ａ-Ｚａ-ｚ０-９]/g, (s) => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+        .replace(/[\s　・･\-‐ー＿_'’"”()（）]/g, "");
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.add("hidden"), 2300);
+    }
 
     const el = {
       placeForm: document.getElementById("placeForm"),
       placeInput: document.getElementById("placeInput"),
       gpsBtn: document.getElementById("gpsBtn"),
+      openSavedBtn: document.getElementById("openSavedBtn"),
+      savedCountBadge: document.getElementById("savedCountBadge"),
       timeChips: document.getElementById("timeChips"),
       customTimeBar: document.getElementById("customTimeBar"),
       customDaySelect: document.getElementById("customDaySelect"),
@@ -294,25 +428,53 @@
       categoryChips: document.getElementById("categoryChips"),
       distSelect: document.getElementById("distSelect"),
       excludeChainToggle: document.getElementById("excludeChainToggle"),
+      openExcludeModalBtn: document.getElementById("openExcludeModalBtn"),
+      customExcludeCount: document.getElementById("customExcludeCount"),
       viewListBtn: document.getElementById("viewListBtn"),
       viewMapBtn: document.getElementById("viewMapBtn"),
       statusText: document.getElementById("statusText"),
       sortBtn: document.getElementById("sortBtn"),
+      recentHistoryRow: document.getElementById("recentHistoryRow"),
+      recentHistoryChips: document.getElementById("recentHistoryChips"),
       loadingBox: document.getElementById("loadingBox"),
       errorBox: document.getElementById("errorBox"),
       errorMessage: document.getElementById("errorMessage"),
       listView: document.getElementById("listView"),
       mapView: document.getElementById("mapView"),
+      mapResearchBtn: document.getElementById("mapResearchBtn"),
       mapMiniCard: document.getElementById("mapMiniCard"),
       detailSheet: document.getElementById("detailSheet"),
       sheetBackdrop: document.getElementById("sheetBackdrop"),
       sheetPanel: document.getElementById("sheetPanel"),
-      closeSheetBtn: document.getElementById("closeSheetBtn")
+      closeSheetBtn: document.getElementById("closeSheetBtn"),
+      btnToggleFav: document.getElementById("btnToggleFav"),
+      btnToggleVisited: document.getElementById("btnToggleVisited"),
+      btnShareShop: document.getElementById("btnShareShop"),
+      btnAddThisExclude: document.getElementById("btnAddThisExclude"),
+      savedModal: document.getElementById("savedModal"),
+      savedBackdrop: document.getElementById("savedBackdrop"),
+      closeSavedModalBtn: document.getElementById("closeSavedModalBtn"),
+      tabSavedFav: document.getElementById("tabSavedFav"),
+      tabSavedVisited: document.getElementById("tabSavedVisited"),
+      savedListContainer: document.getElementById("savedListContainer"),
+      excludeModal: document.getElementById("excludeModal"),
+      excludeBackdrop: document.getElementById("excludeBackdrop"),
+      closeExcludeModalBtn: document.getElementById("closeExcludeModalBtn"),
+      addExcludeForm: document.getElementById("addExcludeForm"),
+      excludeWordInput: document.getElementById("excludeWordInput"),
+      customExcludeList: document.getElementById("customExcludeList")
     };
 
     function formatDistance(m) {
+      if (typeof m !== "number" || Number.isNaN(m)) return "";
       if (m < 1000) return `${m}m`;
       return `${(m / 1000).toFixed(1)}km`;
+    }
+
+    function escapeHtml(str = "") {
+      return str.replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
     }
 
     function getCurrentTimeLabel() {
@@ -320,6 +482,58 @@
         return `${DAY_LABELS[state.customDay] || state.customDay} ${state.customHour}時台`;
       }
       return TIME_OPTIONS.find((t) => t.value === state.timeMode)?.label || "";
+    }
+
+    function isExcludedByUser(name = "") {
+      if (!state.customExcludes.length) return false;
+      const norm = normalizeText(name);
+      return state.customExcludes.some((w) => {
+        const nw = normalizeText(w);
+        return nw && norm.includes(nw);
+      });
+    }
+
+    function getFilteredShops() {
+      if (!state.excludeChain) return state.shops;
+      return state.shops.filter((s) => !s.isChain && !isExcludedByUser(s.name));
+    }
+
+    function updateBadges() {
+      const entries = Object.values(state.savedMap);
+      const count = entries.filter((e) => e.favorite || e.visited).length;
+      el.savedCountBadge.textContent = String(count);
+      el.customExcludeCount.textContent = state.customExcludes.length > 0 ? String(state.customExcludes.length) : "";
+    }
+
+    function addHistory(place) {
+      const clean = place.trim();
+      if (!clean) return;
+      state.history = [clean, ...state.history.filter((p) => p !== clean)].slice(0, 6);
+      saveJSON(STORAGE_KEYS.HISTORY, state.history);
+      renderHistory();
+    }
+
+    function renderHistory() {
+      if (!state.history.length) {
+        el.recentHistoryRow.classList.add("hidden");
+        return;
+      }
+      el.recentHistoryRow.classList.remove("hidden");
+      el.recentHistoryChips.innerHTML = state.history.map((h) => `
+        <button data-history="${escapeHtml(h)}" class="history-btn shrink-0 text-[11px] bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 rounded-full text-amber-900 hover:bg-amber-100">
+          🕒 ${escapeHtml(h)}
+        </button>
+      `).join("");
+
+      el.recentHistoryChips.querySelectorAll(".history-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const place = btn.dataset.history;
+          el.placeInput.value = place;
+          state.place = place;
+          state.locationLabel = place;
+          fetchShops();
+        });
+      });
     }
 
     function renderChips() {
@@ -347,15 +561,9 @@
         btn.addEventListener("click", () => {
           const val = btn.dataset.time;
           state.timeMode = val;
-          if (val === "custom") {
-            state.open = `${state.customDay},${state.customHour}`;
-            renderChips();
-            fetchShops();
-          } else {
-            state.open = val;
-            renderChips();
-            fetchShops();
-          }
+          state.open = val === "custom" ? `${state.customDay},${state.customHour}` : val;
+          renderChips();
+          fetchShops();
         });
       });
 
@@ -368,17 +576,11 @@
       });
     }
 
-    function getFilteredShops() {
-      return state.excludeChain
-        ? state.shops.filter((s) => !s.isChain)
-        : state.shops;
-    }
-
     function renderResults() {
       const filtered = getFilteredShops();
-      const hiddenChains = state.shops.length - filtered.length;
-      const chainNote = state.excludeChain && hiddenChains > 0 ? `（チェーン${hiddenChains}件非表示）` : "";
-      el.statusText.textContent = `${state.locationLabel} ・ ${getCurrentTimeLabel()} ・ ${filtered.length}件${chainNote}`;
+      const hiddenCount = state.shops.length - filtered.length;
+      const hiddenNote = state.excludeChain && hiddenCount > 0 ? `（${hiddenCount}件除外）` : "";
+      el.statusText.textContent = `${state.locationLabel} ・ ${getCurrentTimeLabel()} ・ ${filtered.length}件${hiddenNote}`;
 
       renderList(filtered);
       if (state.view === "map") {
@@ -416,25 +618,30 @@
         return;
       }
 
-      el.listView.innerHTML = shops.map((shop) => `
-        <article data-id="${shop.id}" class="shop-card bg-white rounded-2xl border border-amber-200/60 p-3.5 shadow-sm active:scale-[0.99] transition cursor-pointer">
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-1.5 flex-wrap mb-1">
-                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">${escapeHtml(shop.categoryLabel)}</span>
-                ${shop.isChain ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 text-stone-500">チェーン</span>` : ""}
+      el.listView.innerHTML = shops.map((shop) => {
+        const saved = state.savedMap[shop.id];
+        return `
+          <article data-id="${escapeHtml(shop.id)}" class="shop-card bg-white rounded-2xl border border-amber-200/60 p-3.5 shadow-sm active:scale-[0.99] transition cursor-pointer">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">${escapeHtml(shop.categoryLabel)}</span>
+                  ${shop.isChain ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 text-stone-500">チェーン</span>` : ""}
+                  ${saved?.favorite ? `<span class="text-[11px]" title="行きたい">❤️</span>` : ""}
+                  ${saved?.visited ? `<span class="text-[11px]" title="行った">✅</span>` : ""}
+                </div>
+                <h2 class="font-bold text-[15px] text-stone-900 leading-snug">${escapeHtml(shop.name)}</h2>
+                <p class="text-xs text-stone-500 truncate mt-1">📍 ${escapeHtml(shop.address)}</p>
               </div>
-              <h2 class="font-bold text-[15px] text-stone-900 leading-snug">${escapeHtml(shop.name)}</h2>
-              <p class="text-xs text-stone-500 truncate mt-1">📍 ${escapeHtml(shop.address)}</p>
+              <div class="shrink-0 text-right">
+                <span class="inline-block text-xs font-bold text-amber-700 bg-amber-50 px-2 py-1 rounded-lg">
+                  ${formatDistance(shop.distance)}
+                </span>
+              </div>
             </div>
-            <div class="shrink-0 text-right">
-              <span class="inline-block text-xs font-bold text-amber-700 bg-amber-50 px-2 py-1 rounded-lg">
-                ${formatDistance(shop.distance)}
-              </span>
-            </div>
-          </div>
-        </article>
-      `).join("");
+          </article>
+        `;
+      }).join("");
 
       el.listView.querySelectorAll(".shop-card").forEach((card) => {
         card.addEventListener("click", () => {
@@ -446,13 +653,22 @@
 
     function initMapIfNeeded() {
       if (map) return;
-      map = L.map("map", { zoomControl: false }).setView([state.lat || 35.658, state.lon || 139.701], 15);
+      map = L.map("map", { zoomControl: false }).setView([state.lat || 35.681, state.lon || 139.767], 15);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: "&copy; OpenStreetMap contributors"
       }).addTo(map);
       markersLayer = L.layerGroup().addTo(map);
+
       map.on("click", () => {
         el.mapMiniCard.classList.add("hidden");
+      });
+
+      map.on("moveend", () => {
+        if (isProgrammaticMove) {
+          isProgrammaticMove = false;
+          return;
+        }
+        el.mapResearchBtn.classList.remove("hidden");
       });
     }
 
@@ -460,6 +676,7 @@
       initMapIfNeeded();
       markersLayer.clearLayers();
       el.mapMiniCard.classList.add("hidden");
+      el.mapResearchBtn.classList.add("hidden");
 
       if (state.lat && state.lon) {
         L.circleMarker([state.lat, state.lon], {
@@ -485,10 +702,13 @@
 
       setTimeout(() => {
         map.invalidateSize();
+        isProgrammaticMove = true;
         if (bounds.length > 1) {
           map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
         } else if (state.lat && state.lon) {
           map.setView([state.lat, state.lon], 15);
+        } else {
+          isProgrammaticMove = false;
         }
       }, 60);
     }
@@ -502,15 +722,33 @@
       el.mapMiniCard.classList.remove("hidden");
     }
 
+    function updateDetailSaveButtons(shop) {
+      const saved = state.savedMap[shop.id] || {};
+      if (saved.favorite) {
+        el.btnToggleFav.className = "flex items-center justify-center gap-1 py-2 rounded-xl border border-rose-300 bg-rose-50 text-rose-700 text-xs font-bold transition";
+        el.btnToggleFav.textContent = "❤️ 行きたい済";
+      } else {
+        el.btnToggleFav.className = "flex items-center justify-center gap-1 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-700 text-xs font-bold transition";
+        el.btnToggleFav.textContent = "🤍 行きたい";
+      }
+
+      if (saved.visited) {
+        el.btnToggleVisited.className = "flex items-center justify-center gap-1 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-700 text-xs font-bold transition";
+        el.btnToggleVisited.textContent = "✅ 行った済";
+      } else {
+        el.btnToggleVisited.className = "flex items-center justify-center gap-1 py-2 rounded-xl border border-stone-200 bg-stone-50 text-stone-700 text-xs font-bold transition";
+        el.btnToggleVisited.textContent = "☑️ 行った";
+      }
+    }
+
     function openDetailSheet(shop) {
       state.selectedShop = shop;
       document.getElementById("detailCat").textContent = shop.categoryLabel;
-      document.getElementById("detailDist").textContent = `ここから ${formatDistance(shop.distance)}`;
+      document.getElementById("detailDist").textContent = shop.distance != null ? `ここから ${formatDistance(shop.distance)}` : "";
       document.getElementById("detailName").textContent = shop.name;
       document.getElementById("detailAddr").textContent = shop.address;
 
-      const chainBadge = document.getElementById("detailChainBadge");
-      chainBadge.classList.toggle("hidden", !shop.isChain);
+      document.getElementById("detailChainBadge").classList.toggle("hidden", !shop.isChain);
 
       const catchEl = document.getElementById("detailCatch");
       if (shop.catchCopy) {
@@ -544,6 +782,8 @@
       document.getElementById("btnRoute").href = `https://www.google.com/maps/dir/?api=1&destination=${shop.lat},${shop.lon}`;
       document.getElementById("btnTabelog").href = `https://www.google.com/search?q=${encodeURIComponent(`食べログ ${shop.name} ${shop.address.slice(0, 10)}`)}`;
 
+      updateDetailSaveButtons(shop);
+
       el.detailSheet.classList.remove("hidden");
       requestAnimationFrame(() => {
         el.sheetBackdrop.classList.remove("opacity-0");
@@ -557,6 +797,130 @@
       setTimeout(() => {
         el.detailSheet.classList.add("hidden");
       }, 280);
+    }
+
+    function toggleSavedFlag(field) {
+      const shop = state.selectedShop;
+      if (!shop) return;
+      const cur = state.savedMap[shop.id] || { shop, favorite: false, visited: false, savedAt: Date.now() };
+      cur[field] = !cur[field];
+      cur.shop = shop;
+      cur.savedAt = Date.now();
+
+      if (!cur.favorite && !cur.visited) {
+        delete state.savedMap[shop.id];
+      } else {
+        state.savedMap[shop.id] = cur;
+      }
+      saveJSON(STORAGE_KEYS.SAVED, state.savedMap);
+      updateDetailSaveButtons(shop);
+      updateBadges();
+      renderResults();
+      if (!el.savedModal.classList.contains("hidden")) {
+        renderSavedList();
+      }
+      showToast(cur[field] ? (field === "favorite" ? "❤️ 行きたいに保存しました" : "✅ 行ったに記録しました") : "保存を解除しました");
+    }
+
+    function renderSavedList() {
+      const isFav = state.savedTab === "favorite";
+      el.tabSavedFav.className = isFav
+        ? "flex-1 py-2 rounded-xl text-xs font-bold bg-amber-500 text-white shadow-sm"
+        : "flex-1 py-2 rounded-xl text-xs font-bold bg-white border border-amber-200 text-stone-600";
+      el.tabSavedVisited.className = !isFav
+        ? "flex-1 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm"
+        : "flex-1 py-2 rounded-xl text-xs font-bold bg-white border border-amber-200 text-stone-600";
+
+      const items = Object.values(state.savedMap)
+        .filter((e) => (isFav ? e.favorite : e.visited))
+        .sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+
+      if (!items.length) {
+        el.savedListContainer.innerHTML = `
+          <div class="py-16 text-center text-xs text-stone-400 space-y-2">
+            <p class="text-2xl">${isFav ? "❤️" : "✅"}</p>
+            <p>${isFav ? "まだ「行きたい」お店がありません" : "まだ「行った」記録がありません"}</p>
+          </div>
+        `;
+        return;
+      }
+
+      el.savedListContainer.innerHTML = items.map(({ shop }) => `
+        <article data-saved-id="${escapeHtml(shop.id)}" class="saved-card bg-white rounded-2xl border border-amber-200/70 p-3.5 shadow-sm cursor-pointer active:scale-[0.99] transition">
+          <div class="flex items-center gap-1.5 mb-1">
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">${escapeHtml(shop.categoryLabel || "飲食店")}</span>
+          </div>
+          <h3 class="font-bold text-sm text-stone-900">${escapeHtml(shop.name)}</h3>
+          <p class="text-xs text-stone-500 truncate mt-0.5">📍 ${escapeHtml(shop.address)}</p>
+        </article>
+      `).join("");
+
+      el.savedListContainer.querySelectorAll(".saved-card").forEach((card) => {
+        card.addEventListener("click", () => {
+          const entry = state.savedMap[card.dataset.savedId];
+          if (entry?.shop) openDetailSheet(entry.shop);
+        });
+      });
+    }
+
+    function renderCustomExcludes() {
+      if (!state.customExcludes.length) {
+        el.customExcludeList.innerHTML = `<p class="text-xs text-stone-400">まだ登録されていません。</p>`;
+        return;
+      }
+      el.customExcludeList.innerHTML = state.customExcludes.map((word) => `
+        <span class="inline-flex items-center gap-1 bg-stone-100 text-stone-700 text-xs px-2.5 py-1 rounded-full">
+          ${escapeHtml(word)}
+          <button data-remove-exclude="${escapeHtml(word)}" type="button" class="text-stone-400 hover:text-red-500 font-bold ml-0.5">×</button>
+        </span>
+      `).join("");
+
+      el.customExcludeList.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const w = btn.dataset.removeExclude;
+          state.customExcludes = state.customExcludes.filter((x) => x !== w);
+          saveJSON(STORAGE_KEYS.EXCLUDES, state.customExcludes);
+          updateBadges();
+          renderCustomExcludes();
+          renderResults();
+        });
+      });
+    }
+
+    function addCustomExcludeWord(word) {
+      const clean = word.trim();
+      if (!clean) return;
+      if (!state.customExcludes.includes(clean)) {
+        state.customExcludes.push(clean);
+        saveJSON(STORAGE_KEYS.EXCLUDES, state.customExcludes);
+      }
+      updateBadges();
+      renderCustomExcludes();
+      renderResults();
+      showToast(`「${clean}」を除外リストに追加しました`);
+    }
+
+    async function shareCurrentShop() {
+      const shop = state.selectedShop;
+      if (!shop) return;
+      const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${shop.name} ${shop.address}`)}`;
+      const text = `☀️ 朝ごはん候補：${shop.name}\n📍 ${shop.address}\n${mapsUrl}`;
+
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: `${shop.name}｜あさごはんサーチ`, text, url: mapsUrl });
+          return;
+        } catch (err) {
+          if (err?.name === "AbortError") return;
+        }
+      }
+
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("📋 お店情報をコピーしました！");
+      } catch {
+        prompt("以下をコピーして送ってください：", text);
+      }
     }
 
     async function fetchShops() {
@@ -593,7 +957,7 @@
         if (data.center) {
           state.lat = data.center.lat;
           state.lon = data.center.lon;
-          if (state.place) {
+          if (state.place && !state.locationLabel) {
             state.locationLabel = data.center.name || state.place;
           }
         }
@@ -614,7 +978,7 @@
       el.statusText.textContent = "現在地を取得しています...";
 
       if (!navigator.geolocation) {
-        fallbackToDefaultArea("このブラウザは位置情報に対応していません。渋谷駅周辺を表示します。");
+        fallbackToDefaultArea("このブラウザは位置情報に対応していません。東京駅周辺を表示します。");
         return;
       }
 
@@ -625,24 +989,18 @@
           fetchShops();
         },
         () => {
-          fallbackToDefaultArea("位置情報が許可されなかったため、渋谷駅周辺を表示しています。");
+          fallbackToDefaultArea("位置情報が許可されなかったため、東京駅周辺を表示しています。");
         },
         { enableHighAccuracy: false, timeout: 8000 }
       );
     }
 
     function fallbackToDefaultArea(msg) {
-      state.lat = 35.658034;
-      state.lon = 139.701636;
-      state.locationLabel = "渋谷駅周辺";
+      state.lat = 35.681236;
+      state.lon = 139.767125;
+      state.locationLabel = "東京駅周辺";
       el.statusText.textContent = msg;
       fetchShops();
-    }
-
-    function escapeHtml(str = "") {
-      return str.replace(/[&<>"']/g, (m) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[m]));
     }
 
     // イベント登録
@@ -652,6 +1010,7 @@
       if (!val) return;
       state.place = val;
       state.locationLabel = val;
+      addHistory(val);
       fetchShops();
     });
 
@@ -665,12 +1024,16 @@
       fetchShops();
     });
 
-    document.querySelectorAll(".quick-area-btn").forEach((btn) => {
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const place = btn.dataset.place;
+        const cat = btn.dataset.cat || "all";
+        const label = btn.dataset.label || place;
         el.placeInput.value = place;
         state.place = place;
-        state.locationLabel = place;
+        state.locationLabel = label;
+        state.category = cat;
+        renderChips();
         fetchShops();
       });
     });
@@ -708,6 +1071,19 @@
       renderMap(getFilteredShops());
     });
 
+    // マップ「このエリアで再検索」
+    el.mapResearchBtn.addEventListener("click", () => {
+      if (!map) return;
+      const c = map.getCenter();
+      state.lat = c.lat;
+      state.lon = c.lng;
+      state.place = "";
+      el.placeInput.value = "";
+      state.locationLabel = "地図のエリア";
+      el.mapResearchBtn.classList.add("hidden");
+      fetchShops();
+    });
+
     el.mapMiniCard.addEventListener("click", () => {
       if (state.selectedShop) openDetailSheet(state.selectedShop);
     });
@@ -715,7 +1091,48 @@
     el.sheetBackdrop.addEventListener("click", closeDetailSheet);
     el.closeSheetBtn.addEventListener("click", closeDetailSheet);
 
+    el.btnToggleFav.addEventListener("click", () => toggleSavedFlag("favorite"));
+    el.btnToggleVisited.addEventListener("click", () => toggleSavedFlag("visited"));
+    el.btnShareShop.addEventListener("click", shareCurrentShop);
+
+    el.btnAddThisExclude.addEventListener("click", () => {
+      const shop = state.selectedShop;
+      if (!shop) return;
+      const guess = shop.name.split(/[\s　]/)[0] || shop.name;
+      const input = prompt("除外する店名・チェーン名を入力してください（部分一致で非表示になります）", guess);
+      if (input && input.trim()) {
+        addCustomExcludeWord(input.trim());
+        closeDetailSheet();
+      }
+    });
+
+    // 保存モーダル
+    el.openSavedBtn.addEventListener("click", () => {
+      renderSavedList();
+      el.savedModal.classList.remove("hidden");
+    });
+    el.savedBackdrop.addEventListener("click", () => el.savedModal.classList.add("hidden"));
+    el.closeSavedModalBtn.addEventListener("click", () => el.savedModal.classList.add("hidden"));
+    el.tabSavedFav.addEventListener("click", () => { state.savedTab = "favorite"; renderSavedList(); });
+    el.tabSavedVisited.addEventListener("click", () => { state.savedTab = "visited"; renderSavedList(); });
+
+    // マイ除外ワードモーダル
+    el.openExcludeModalBtn.addEventListener("click", () => {
+      renderCustomExcludes();
+      el.excludeModal.classList.remove("hidden");
+    });
+    el.excludeBackdrop.addEventListener("click", () => el.excludeModal.classList.add("hidden"));
+    el.closeExcludeModalBtn.addEventListener("click", () => el.excludeModal.classList.add("hidden"));
+    el.addExcludeForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!el.excludeWordInput.value.trim()) return;
+      addCustomExcludeWord(el.excludeWordInput.value.trim());
+      el.excludeWordInput.value = "";
+    });
+
     // 初期起動
+    updateBadges();
+    renderHistory();
     renderChips();
     searchByGPS();
   </script>

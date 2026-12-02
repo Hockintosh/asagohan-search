@@ -1,7 +1,7 @@
 {
   "name": "あさごはんサーチ",
   "short_name": "あさごはん",
-  "description": "東京・神奈川の朝ごはんに特化した飲食店検索アプリ",
+  "description": "全国の朝ごはんに特化した飲食店検索Webアプリ",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FFFBF5",
